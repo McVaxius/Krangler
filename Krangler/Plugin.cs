@@ -467,6 +467,14 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (TryAppearanceCommand(args)) return;
         var arg = args.Trim().ToLowerInvariant();
+        if (arg.Equals("dtron", StringComparison.OrdinalIgnoreCase) ||
+            arg.Equals("dtroff", StringComparison.OrdinalIgnoreCase))
+        {
+            Configuration.DtrBarEnabled = arg.Equals("dtron", StringComparison.OrdinalIgnoreCase);
+            Configuration.Save();
+            UpdateDtrBar();
+            return;
+        }
         if (arg == "on")
         {
             Configuration.Enabled = true;

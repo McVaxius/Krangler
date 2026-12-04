@@ -1,3 +1,7 @@
+## 2026-12-04 - DTR commands (2.0.0.21)
+
+- **Added DTR commands.** Use `/krangler dtron` or `/krangler dtroff` to show or hide this plugin's server info bar entry.
+
 2026-11-28 - 2.0.0.19 - Backdrop resource cleanup
 
 - **Fixed backdrop cleanup.** Krangler releases its backdrop while interface fonts load or fail to load.
