@@ -1,4 +1,4 @@
-## 2026-12-26 - Compact Overview and setup (2.0.0.23)
+## 2026-12-26 - 2.0.0.23 - Compact Overview and setup
 
 - **Updated Overview.** Server info bar controls and their preview sit beside capture status on wide windows, and stack when space is limited.
 - **Updated Setup Wizard.** Choices share space when available. Navigation stays visible as the choices scroll in a short window.
