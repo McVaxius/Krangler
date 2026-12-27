@@ -1,4 +1,5 @@
 using AethertekUI;
+using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
@@ -92,7 +93,7 @@ public sealed class SetupWizardWindow : Window
 
     public override void PreDraw()
     {
-        var width = System.Math.Min(600 * MaterialTheme.Metrics.Scale, ImGui.GetMainViewport().WorkSize.X * .9f);
+        var width = Math.Min(600 * MaterialTheme.Metrics.Scale, ImGui.GetMainViewport().WorkSize.X * .9f);
         ImGui.SetNextWindowSize(new Vector2(width, 0), ImGuiCond.Always);
         // Auto-fit must use the same width when predicting wrapped content and scrollbars.
         ImGui.SetNextWindowSizeConstraints(new Vector2(width, 0), new Vector2(width, float.MaxValue));
@@ -139,18 +140,23 @@ public sealed class SetupWizardWindow : Window
         }
         ImGui.Spacing();
 
-        switch (step)
+        var scale = MaterialTheme.Metrics.Scale;
+        var viewportHeight = ImGui.GetMainViewport().WorkSize.Y;
+        var scrollChoices = viewportHeight < (step == 2 ? 680 : 550) * scale;
+        if (scrollChoices)
         {
-            case 0:
-                DrawFeatureStep();
-                break;
-            case 1:
-                DrawSelfAndDtrStep();
-                break;
-            default:
-                DrawReviewStep();
-                break;
+            var root = ImGui.GetID("");
+            var height = Math.Max(ImGui.GetFrameHeight(), viewportHeight * .82f
+                - (ImGui.GetCursorScreenPos().Y - ImGui.GetWindowPos().Y) - 3 * ImGui.GetFrameHeight());
+            if (ImGui.BeginChild("##KranglerWizardChoices", new Vector2(0, height)))
+            {
+                ImGuiP.PushOverrideID(root);
+                DrawStepChoices();
+                ImGui.PopID();
+            }
+            ImGui.EndChild();
         }
+        else DrawStepChoices();
 
         ImGui.Spacing();
         ImGui.Separator();
@@ -161,6 +167,16 @@ public sealed class SetupWizardWindow : Window
             System.MathF.Ceiling(System.MathF.Max(window.DC.CursorMaxPos.Y, ImGui.GetItemRectMax().Y)));
     }
 
+    private void DrawStepChoices()
+    {
+        switch (step)
+        {
+            case 0: DrawFeatureStep(); break;
+            case 1: DrawSelfAndDtrStep(); break;
+            default: DrawReviewStep(); break;
+        }
+    }
+
     private void DrawFeatureStep()
     {
         if (KranglerPresentation.HasMaterial) MaterialSkin.Heading(UiText.T("Core privacy choices"), 1);
@@ -168,13 +184,32 @@ public sealed class SetupWizardWindow : Window
         UiGui.TextWrapped("Choose the broad local-only surfaces you want Krangler to change. You can refine every option later in the main window.");
         ImGui.Spacing();
 
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var leftWidth = Math.Max(CheckboxWidth("Enable Krangler"), Math.Max(CheckboxWidth("Krangle player names"), CheckboxWidth("Garble chat")));
+        var rightWidth = Math.Max(CheckboxWidth("Randomize races and clans"),
+            Math.Max(CheckboxWidth("Randomize genders"), CheckboxWidth("Randomize appearance details")));
+        var width = ImGui.GetContentRegionAvail().X;
+        var paired = leftWidth + rightWidth + gap <= width;
+        var origin = ImGui.GetCursorScreenPos();
+        ImGui.BeginGroup();
         DrawCheckbox("Enable Krangler", draft!.Enabled, value => draft = draft.With(enabled: value));
         DrawCheckbox("Krangle player names", draft.KrangleNames, value => draft = draft.With(krangleNames: value));
         DrawCheckbox("Garble chat", draft.KrangleChat, value => draft = draft.With(krangleChat: value));
+        ImGui.EndGroup();
+        if (paired)
+        {
+            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(origin.X + Math.Max(leftWidth + gap, Math.Min(width / 2, width - rightWidth)), origin.Y));
+        }
+        ImGui.BeginGroup();
         DrawCheckbox("Randomize races and clans", draft.KrangleRaces, value => draft = draft.With(krangleRaces: value));
         DrawCheckbox("Randomize genders", draft.KrangleGenders, value => draft = draft.With(krangleGenders: value));
         DrawCheckbox("Randomize appearance details", draft.KrangleAppearance, value => draft = draft.With(krangleAppearance: value));
+        ImGui.EndGroup();
     }
+
+    private static float CheckboxWidth(string label)
+        => ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + MaterialText.Measure(UiText.T(label)).X;
 
     private void DrawSelfAndDtrStep()
     {
@@ -224,6 +259,7 @@ public sealed class SetupWizardWindow : Window
 
     private void DrawNavigation()
     {
+        using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
         if (UiGui.Button("Cancel"))
         {
             draft = null;
@@ -238,7 +274,14 @@ public sealed class SetupWizardWindow : Window
                 step--;
         }
 
-        ImGui.SameLine();
+        var label = step < 2 ? "Next" : "Finish";
+        var width = MaterialText.Measure(UiText.T(label)).X + 2 * ImGui.GetStyle().FramePadding.X;
+        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + width <= right)
+        {
+            ImGui.SameLine();
+            ImGui.SetCursorScreenPos(new Vector2(right - width, ImGui.GetCursorScreenPos().Y));
+        }
         if (step < 2)
         {
             if (UiGui.Button("Next"))

@@ -16,15 +16,7 @@ internal static class KranglerPresentation
     // Approved Krangler-review-v2 / compact-review-v1, logical pixels; retain native chrome.
     internal static bool Compact { get; set; }
     internal static bool HasMaterial => MaterialTheme.Current.IsGlassmorphism || MaterialTheme.Current.IsSpatial || MaterialTheme.Current.IsCyberpunk;
-    internal static float HeaderHeight => Compact ? 68 : 87;
-    internal static float ContentTop => Compact ? 24 : 16;
-    internal static float SidebarWidth => Compact ? 278 : 282;
-    internal static float OverviewHeight => Compact ? 323 : 408;
-    internal static float DtrHeight => Compact ? 246 : 324;
-    internal static float PanelPadding => Compact ? 24 : 26;
-    internal static float NavigationHeight => Compact ? 54 : 64;
     internal static float ActionHeight => Compact ? 48 : 50;
-    internal static float Gap => Compact ? 14 : 20;
     internal const uint ReferenceAccent = 0x6951E0;
     internal static readonly float[] FontSizes = [16, 16, 38, 14, 12, 28, 18];
     internal static readonly MaterialFontWeight[] FontWeights =

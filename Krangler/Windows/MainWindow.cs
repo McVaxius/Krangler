@@ -105,99 +105,14 @@ public class MainWindow : Window, IDisposable
         if (configChanged)
             config.Save();
 
-        var scale = MaterialTheme.Metrics.Scale;
-        var hasMaterial = KranglerPresentation.HasMaterial;
         var window = ImGuiP.GetCurrentWindow();
-        ImGui.PushClipRect(window.InnerRect.Min,window.InnerRect.Max,false);
-        var body = new Vector2(window.Pos.X, window.InnerRect.Min.Y);
-        var bottom = window.InnerRect.Max.Y;
-        var windowRootId = ImGui.GetID("");
         var tabsRootId = ImGui.GetID("KranglerTabs");
-        float sidebarWidth;
-        using (UiText.Font(UiFontRole.Heading))
-            sidebarWidth = Math.Max(KranglerPresentation.SidebarWidth * scale,
-                Sections.Max(section=>MaterialText.Measure(UiText.T(section)).X)+(KranglerPresentation.Compact?87:85)*scale);
-        var navigationBottom=(KranglerPresentation.Compact?92:102)*scale
-            +(Sections.Length-1)*(KranglerPresentation.NavigationHeight*scale+ImGui.GetStyle().ItemSpacing.Y)
-            +KranglerPresentation.NavigationHeight*scale+ImGui.GetStyle().ItemSpacing.Y*.5f+(KranglerPresentation.Compact?30:32)*scale;
-        if (navigationBottom>bottom-body.Y) sidebarWidth+=ImGui.GetStyle().ScrollbarSize;
-        ImGui.SetCursorScreenPos(body);
-        if (hasMaterial)
-            MaterialSkin.PanelFrame(body, new Vector2(body.X + sidebarWidth, bottom), inset: true);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,new Vector2(0,KranglerPresentation.Compact?30:32)*scale);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg,hasMaterial ? Vector4.Zero : MaterialSkin.BackgroundFill(MaterialTheme.Current.Colors.Background));
-        if (ImGui.BeginChild("##KranglerNavigation", new Vector2(sidebarWidth, bottom-body.Y), false,ImGuiWindowFlags.AlwaysUseWindowPadding))
+        DrawNavigation();
+        DrawOverviewStatus(config);
+        ImGui.Separator();
+
+        if (ImGui.BeginChild("##KranglerContent", Vector2.Zero, false, ImGuiWindowFlags.HorizontalScrollbar))
         {
-            ImGuiP.PushOverrideID(windowRootId);
-            ImGui.SetCursorPosX((KranglerPresentation.Compact?25:26)*scale);
-            using (UiText.Font(UiFontRole.Action))
-            {
-                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new Vector2(6,4)*scale);
-                ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing,new Vector2(18,4)*scale);
-                DrawMasterToggle(config);
-                ImGui.PopStyleVar(2);
-            }
-            var firstNavigationY=body.Y+(KranglerPresentation.Compact?92:102)*scale-ImGui.GetScrollY();
-            for (var index = 0; index < Sections.Length; index++)
-            {
-                using var font = UiText.Font(UiFontRole.Heading);
-                ImGui.SetCursorScreenPos(new Vector2(body.X+3*scale+ImGui.GetStyle().ItemSpacing.X*.5f,
-                    firstNavigationY+ImGui.GetStyle().ItemSpacing.Y*.5f+index*(KranglerPresentation.NavigationHeight*scale+ImGui.GetStyle().ItemSpacing.Y)));
-                var size = new Vector2(sidebarWidth-6*scale-ImGui.GetStyle().ItemSpacing.X, KranglerPresentation.NavigationHeight * scale);
-                var label = UiText.T(Sections[index]);
-                ImGui.PushStyleColor(ImGuiCol.Header,hasMaterial ? Vector4.Zero : MaterialTheme.Current.IsLcars ? MaterialLcars.Lilac : MaterialTheme.Current.Colors.TertiaryContainer);
-                if (hasMaterial)
-                {
-                    ImGui.PushStyleColor(ImGuiCol.HeaderHovered, Vector4.Zero);
-                    ImGui.PushStyleColor(ImGuiCol.HeaderActive, Vector4.Zero);
-                }
-                ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Zero);
-                var clicked = ImGui.Selectable(Sections[index]+"##navigation", selectedSection == index, size: size);
-                if (clicked) selectedSection = index;
-                MaterialLcars.Feedback(clicked);
-                var navigationFill = ImGui.GetStyle().Colors[(int)(ImGui.IsItemHovered()
-                    ? ImGui.IsItemActive() ? ImGuiCol.HeaderActive : ImGuiCol.HeaderHovered
-                    : ImGuiCol.Header)];
-                ImGui.PopStyleColor(hasMaterial ? 4 : 2);
-                var min = ImGui.GetItemRectMin();
-                var max = ImGui.GetItemRectMax();
-                if (hasMaterial)
-                {
-                    var fill = selectedSection == index ? MaterialTheme.Current.Colors.PrimaryContainer : MaterialTheme.Current.Colors.SurfaceContainerLow;
-                    using var face = new MaterialStyleScope();
-                    face.Color(ImGuiCol.Button, fill);
-                    face.Color(ImGuiCol.ButtonHovered, MaterialColor.Layer(fill, MaterialTheme.Current.Colors.OnSurface, .08f));
-                    face.Color(ImGuiCol.ButtonActive, MaterialColor.Layer(fill, MaterialTheme.Current.Colors.OnSurface, .14f));
-                    MaterialSkin.PaintButton(min, max);
-                }
-                var color = selectedSection == index ? MaterialTheme.Current.Colors.OnSurface : MaterialTheme.Current.Colors.OnSurfaceVariant;
-                if (selectedSection == index && MaterialTheme.Current.IsLcars)
-                    color = MaterialColor.Contrast(navigationFill, Vector4.One) >= MaterialColor.Contrast(navigationFill, new Vector4(0, 0, 0, 1))
-                        ? Vector4.One : new Vector4(0, 0, 0, 1);
-                var dl = ImGui.GetWindowDrawList();
-                if (selectedSection == index) dl.AddRectFilled(min, new Vector2(min.X+4*scale, max.Y), MaterialCanvas.Color(MaterialTheme.Current.Colors.Primary), 2*scale);
-                DrawSectionIcon(index,min+new Vector2(20,((max.Y-min.Y)/scale-38)*.5f)*scale,38*scale,
-                    selectedSection==index && !MaterialTheme.Current.IsLcars ? MaterialTheme.Current.Colors.InversePrimary : color);
-                MaterialText.AddText(dl,new Vector2(min.X+(KranglerPresentation.Compact?79:77)*scale,min.Y+(max.Y-min.Y-MaterialText.Measure(label).Y)*.5f),ImGui.GetColorU32(color),label);
-                if (MaterialText.Measure(label).X > max.X-min.X-87*scale && ImGui.IsItemHovered()) MaterialText.SetTooltip(label);
-            }
-            ImGui.PopID();
-        }
-        ImGui.EndChild();ImGui.PopStyleColor();ImGui.PopStyleVar();
-        ImGui.GetWindowDrawList().AddLine(new Vector2(body.X+sidebarWidth,body.Y),new Vector2(body.X+sidebarWidth,bottom),MaterialCanvas.Color(MaterialTheme.Current.Colors.OutlineVariant),scale);
-        var contentOrigin=body+new Vector2(sidebarWidth/scale+21,KranglerPresentation.ContentTop)*scale;
-        ImGui.SetCursorScreenPos(contentOrigin);
-        var contentSize = new Vector2(Math.Max(1,window.Pos.X+window.Size.X-21*scale-contentOrigin.X),Math.Max(1,bottom-contentOrigin.Y-21*scale));
-        if (hasMaterial)
-        {
-            MaterialSkin.PanelFrame(contentOrigin, contentOrigin + contentSize);
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        }
-        if (ImGui.BeginChild("##KranglerContent", contentSize, false, ImGuiWindowFlags.HorizontalScrollbar))
-        {
-            ImGuiP.PushOverrideID(windowRootId);
-            DrawHeader();
-            // Native tabs used these two ID roots. Preserve them inside the new sidebar content child.
             ImGuiP.PushOverrideID(tabsRootId);
             ImGuiP.PushOverrideID(ImGui.GetID(Sections[selectedSection]));
             switch (selectedSection)
@@ -211,48 +126,69 @@ public class MainWindow : Window, IDisposable
                 case 6: DrawSoulThiefTab(config); break;
                 case 7: DrawDebugTab(config); break;
             }
-            ImGui.PopID();ImGui.PopID();ImGui.PopID();
+            ImGui.PopID();
+            ImGui.PopID();
         }
         ImGui.EndChild();
-        if (hasMaterial) ImGui.PopStyleColor();
-        // Overflow belongs to the two children; their full body rectangles must not grow the parent scroll range.
-        window.DC.CursorMaxPos=Vector2.Max(window.DC.CursorStartPos,Vector2.Min(window.DC.CursorMaxPos,window.InnerRect.Max-ImGui.GetStyle().WindowPadding));
-        ImGui.PopClipRect();
+        window.DC.CursorMaxPos = Vector2.Max(window.DC.CursorStartPos,
+            Vector2.Min(window.DC.CursorMaxPos, window.InnerRect.Max - ImGui.GetStyle().WindowPadding));
     }
 
-    private void DrawHeader()
+    private void DrawNavigation()
     {
-        if (MaterialTheme.Current.IsLcars) MaterialLcars.Header(string.Empty);
-        var scale=MaterialTheme.Metrics.Scale;
-        var origin=ImGui.GetCursorScreenPos();
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX()+(KranglerPresentation.Compact?5:12)*scale);
-        using (UiText.Font(KranglerPresentation.Compact?UiFontRole.Heading:UiFontRole.Title))
+        using var font = UiText.Font(UiFontRole.BodyStrong);
+        using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
+        var scale = MaterialTheme.Metrics.Scale;
+        var iconSize = 17 * scale;
+        var height = Math.Max((KranglerPresentation.Compact ? 32 : 38) * scale, ImGui.GetFrameHeight());
+        var colors = MaterialTheme.Current.Colors;
+        for (var index = 0; index < Sections.Length; index++)
         {
-            var icon = plugin.OriginalIcon;
-            var imageMin = ImGui.GetCursorScreenPos();
-            var imageSize = new Vector2(ImGui.GetTextLineHeight());
-            MaterialCanvas.DrawImage(ImGui.GetWindowDrawList(), icon.Handle, icon.Size, imageMin, imageMin + imageSize);
-            ImGui.Dummy(imageSize);
-            ImGui.SameLine();
-            MaterialText.Text("Krangler");
+            var label = UiText.T(Sections[index]);
+            var textSize = MaterialText.Measure(label);
+            var width = textSize.X + 39 * scale;
+            if (index > 0)
+                SameLineIfFits(width / scale);
+            using var style = new MaterialStyleScope();
+            style.Color(ImGuiCol.Text, Vector4.Zero);
+            style.Color(ImGuiCol.Header, colors.PrimaryContainer);
+            var selected = selectedSection == index;
+            var clicked = ImGui.Selectable(Sections[index] + "##navigation", selected,
+                size: new Vector2(Math.Min(width, ImGui.GetContentRegionAvail().X), Math.Max(height, textSize.Y + 8 * scale)));
+            if (clicked)
+                selectedSection = index;
+            MaterialLcars.Feedback(clicked);
+
+            var min = ImGui.GetItemRectMin();
+            var max = ImGui.GetItemRectMax();
+            var draw = ImGui.GetWindowDrawList();
+            var ink = selected ? colors.OnPrimaryContainer : colors.OnSurface;
+            if (selected)
+                draw.AddRectFilled(new Vector2(min.X, max.Y - 2 * scale), max, MaterialCanvas.Color(colors.Primary));
+            DrawSectionIcon(index, new Vector2(min.X + 7 * scale, (min.Y + max.Y - iconSize) / 2), iconSize, ink);
+            draw.PushClipRect(min, max, true);
+            MaterialText.AddText(draw, new Vector2(min.X + 30 * scale, (min.Y + max.Y - textSize.Y) / 2), MaterialCanvas.Color(ink), label);
+            draw.PopClipRect();
+            if (textSize.X > max.X - min.X - 39 * scale && ImGui.IsItemHovered())
+                MaterialText.SetTooltip(label);
         }
-        var supportWidth=(KranglerPresentation.Compact?138:134)*scale;
-        var right=origin.X+ImGui.GetContentRegionAvail().X;
-        if (ImGui.GetItemRectMax().X+ImGui.GetStyle().ItemSpacing.X+supportWidth<=right)
-        {
-            ImGui.SameLine();
-            ImGui.SetCursorScreenPos(new Vector2(right-supportWidth,origin.Y+(KranglerPresentation.Compact?0:4)*scale));
-        }
-        using (UiText.Font(UiFontRole.Action))
-        {
-        var supportMin=ImGui.GetCursorScreenPos();
-        if (UiGui.Button("\u2661 Ko-fi \u2661",new Vector2(supportWidth,KranglerPresentation.ActionHeight*scale),display:""))
-            Process.Start(new ProcessStartInfo { FileName="https://ko-fi.com/mcvaxius", UseShellExecute=true });
-        MaterialIcons.Draw(MaterialIcon.Heart,supportMin+new Vector2(14,(KranglerPresentation.ActionHeight-28)*.5f)*scale,28*scale,KranglerPresentation.Rgb(0xFF687D));
-        MaterialText.AddText(ImGui.GetWindowDrawList(),supportMin+new Vector2(56*scale,(KranglerPresentation.ActionHeight*scale-ImGui.GetTextLineHeight())*.5f),ImGui.GetColorU32(ImGuiCol.Text),"Ko-fi");
-        }
-        if (ImGui.IsItemHovered()) UiGui.SetTooltip("Support development on Ko-fi");
-        ImGui.SetCursorScreenPos(new Vector2(origin.X,Math.Max(origin.Y+KranglerPresentation.HeaderHeight*scale,ImGui.GetItemRectMax().Y+12*scale)));
+
+        var supportWidth = ButtonWidth("Ko-fi");
+        RightAlignIfFits(supportWidth);
+        if (UiGui.Button("\u2661 Ko-fi \u2661", new Vector2(supportWidth, height), display: "Ko-fi"))
+            Process.Start(new ProcessStartInfo { FileName = "https://ko-fi.com/mcvaxius", UseShellExecute = true });
+        if (ImGui.IsItemHovered())
+            UiGui.SetTooltip("Support development on Ko-fi");
+    }
+
+    private static float ButtonWidth(string label)
+        => MaterialText.Measure(UiText.T(label)).X + 2 * ImGui.GetStyle().FramePadding.X;
+
+    private static void RightAlignIfFits(float width)
+    {
+        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        if (SameLineIfFits(width / MaterialTheme.Metrics.Scale))
+            ImGui.SetCursorScreenPos(new Vector2(right - width, ImGui.GetCursorScreenPos().Y));
     }
 
     private static bool SameLineIfFits(float logicalWidth)
@@ -292,73 +228,120 @@ public class MainWindow : Window, IDisposable
         dl.AddCircleFilled(P(.38f,.5f),size*.05f,eye,12);dl.AddCircleFilled(P(.62f,.5f),size*.05f,eye,12);
     }
 
-    private static void Panel(string id,float logicalHeight,Action draw)
+    private static void Panel(string id, float width, Action draw)
     {
-        var scale=MaterialTheme.Metrics.Scale;
-        var rootId=ImGui.GetID("");
-        if (MaterialTheme.Current.IsLcars || KranglerPresentation.HasMaterial)
+        var root = ImGui.GetID("");
+        var top = ImGui.GetCursorScreenPos();
+        var inset = (KranglerPresentation.Compact ? 12 : 16) * MaterialTheme.Metrics.Scale;
+        using var style = new MaterialStyleScope();
+        style.Style(ImGuiStyleVar.CellPadding, new Vector2(inset));
+        if (!ImGui.BeginTable(id, 1, ImGuiTableFlags.SizingStretchSame | ImGuiTableFlags.PadOuterX, new Vector2(width, 0)))
+            return;
+
+        ImGui.TableNextRow();
+        ImGui.TableSetColumnIndex(0);
+        ImGuiP.PushOverrideID(root);
+        draw();
+        ImGui.PopID();
+        var bottom = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y + inset;
+        ImGuiP.TablePushBackgroundChannel();
+        KranglerPresentation.Surface(top, new Vector2(top.X + width, bottom));
+        ImGuiP.TablePopBackgroundChannel();
+        ImGui.EndTable();
+    }
+
+    private void DrawOverviewStatus(Configuration config)
+    {
+        Panel("##KranglerOverview", ImGui.GetContentRegionAvail().X, () =>
         {
-            var origin = ImGui.GetCursorScreenPos();
-            MaterialSkin.PanelFrame(origin, origin + new Vector2(ImGui.GetContentRegionAvail().X, logicalHeight * scale), 1);
-        }
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,new Vector2(KranglerPresentation.PanelPadding,0)*scale);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg,MaterialTheme.Current.IsLcars || KranglerPresentation.HasMaterial ? Vector4.Zero : MaterialSkin.BackgroundFill(KranglerPresentation.Compact?MaterialTheme.Current.Colors.SurfaceContainerLowest:MaterialTheme.Current.Colors.Surface));
-        if (ImGui.BeginChild(id,new Vector2(0,logicalHeight*scale),true,ImGuiWindowFlags.AlwaysUseWindowPadding|ImGuiWindowFlags.HorizontalScrollbar))
-        {
-            ImGuiP.PushOverrideID(rootId);draw();ImGui.PopID();
-        }
-        ImGui.EndChild();ImGui.PopStyleColor();ImGui.PopStyleVar();
+            using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
+            using var font = UiText.Font(UiFontRole.BodyStrong);
+            var enabled = config.Enabled;
+            if (UiGui.Checkbox("Enable Krangler", ref enabled))
+                SetMasterEnabled(enabled);
+            if (ImGui.IsItemHovered())
+                UiGui.SetTooltip("Master toggle - enables or disables all krangling.");
+
+            var scale = MaterialTheme.Metrics.Scale;
+            var status = UiText.T(config.Enabled ? "KRANGLING ACTIVE" : "Disabled");
+            SameLineIfFits(ButtonWidth(status) / scale);
+            ImGui.AlignTextToFramePadding();
+            MaterialText.TextColored(config.Enabled ? KranglerPresentation.Ready : MaterialTheme.Current.Colors.OnSurfaceVariant, status);
+            var presets = UiText.F("Presets loaded: {0}", plugin.GlamourerPresetService.PresetCount);
+            SameLineIfFits(ButtonWidth(presets) / scale);
+            ImGui.AlignTextToFramePadding();
+            MaterialText.Text(presets);
+
+            RightAlignIfFits(ButtonWidth("Open Setup Wizard"));
+            ImGuiP.PushOverrideID(ImGui.GetID("KranglerTabs"));
+            ImGuiP.PushOverrideID(ImGui.GetID("Overview"));
+            if (UiGui.Button("Open Setup Wizard"))
+                plugin.OpenSetupWizard();
+            ImGui.PopID();
+            ImGui.PopID();
+            if (ImGui.IsItemHovered())
+                UiGui.SetTooltip("Reopen the three-step quick setup without changing advanced settings or Racism rules.");
+        });
     }
 
     private void DrawOverviewTab(Configuration config)
     {
-        Panel("##KranglerOverview",KranglerPresentation.OverviewHeight,()=>
-        {
-            var scale=MaterialTheme.Metrics.Scale;var panel=ImGui.GetWindowPos()-new Vector2(ImGui.GetScrollX(),ImGui.GetScrollY());
-            ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.PanelPadding,KranglerPresentation.Compact?12:17)*scale);
-            using (UiText.Font(MaterialTheme.Current.IsLcars ? UiFontRole.BodyStrong : KranglerPresentation.Compact?UiFontRole.Heading:UiFontRole.Title))
-                if (KranglerPresentation.HasMaterial) MaterialSkin.Heading(UiText.T("Overview"), 1);
-                else if (MaterialTheme.Current.IsLcars) MaterialLcars.PanelHeading(UiText.T("Overview"), 1);
-                else UiGui.Text("Overview");
-            if (KranglerPresentation.HasMaterial)
-                panel.Y += Math.Max(0, ImGui.GetItemRectMax().Y - panel.Y - (KranglerPresentation.Compact ? 56 : 72) * scale);
-            ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.PanelPadding,KranglerPresentation.Compact?56:72)*scale);
-            if (!KranglerPresentation.HasMaterial) ImGui.Separator();
-            ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.Compact?24:26,KranglerPresentation.Compact?78:107)*scale);
-            DrawStatus(config);
-            ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.PanelPadding,KranglerPresentation.Compact?142:187)*scale);ImGui.Separator();
-            ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.Compact?28:34,KranglerPresentation.Compact?154:204)*scale);
-            using (UiText.Font(UiFontRole.Heading))
-            {
-            UiGui.Text(UiText.F("Presets loaded: {0}",plugin.GlamourerPresetService.PresetCount));
-            UiGui.TextWrapped(UiText.F("Soul Thief last capture: {0} players, {1} NPCs, {2} chocobos",config.SoulThiefLastCapturedPlayers,config.SoulThiefLastCapturedNpcs,config.SoulThiefLastCapturedChocobos));
-            }
-            ImGui.SetCursorScreenPos(new Vector2(panel.X+(KranglerPresentation.Compact?28:34)*scale,
-                Math.Max(panel.Y+(KranglerPresentation.Compact?246:317)*scale,ImGui.GetCursorScreenPos().Y+8*scale)));
-            var colors=MaterialTheme.Current.Colors;
-            ImGui.PushStyleColor(ImGuiCol.Button,colors.PrimaryContainer);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered,MaterialColor.Layer(colors.PrimaryContainer,colors.OnPrimaryContainer,.08f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive,MaterialColor.Layer(colors.PrimaryContainer,colors.OnPrimaryContainer,.14f));
-            using (UiText.Font(UiFontRole.Heading))
-                if (UiGui.Button("Open Setup Wizard",new Vector2((KranglerPresentation.Compact?326:337)*scale,
-                    MaterialControlMetrics.Measure(MaterialTheme.Metrics, ImGui.GetTextLineHeight(), MaterialControlContext.Toolbar).Height))) plugin.OpenSetupWizard();
-            ImGui.PopStyleColor(3);
-            if (ImGui.IsItemHovered()) UiGui.SetTooltip("Reopen the three-step quick setup without changing advanced settings or Racism rules.");
-        });
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY()-ImGui.GetStyle().ItemSpacing.Y);
-        ImGui.Dummy(new Vector2(0,(KranglerPresentation.Compact?22:20)*MaterialTheme.Metrics.Scale-ImGui.GetStyle().ItemSpacing.Y));
-        Panel("##KranglerDtr",KranglerPresentation.DtrHeight,()=>DrawDtrSection(config));
+        var scale = MaterialTheme.Metrics.Scale;
+        var width = ImGui.GetContentRegionAvail().X;
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var pair = width >= 1020 * scale;
+        var dtrWidth = pair ? MathF.Floor((width - gap) * .66f) : width;
+        ImGui.BeginGroup();
+        Panel("##KranglerDtr", dtrWidth, () => DrawDtrSection(config));
+        ImGui.EndGroup();
+        if (pair)
+            ImGui.SameLine();
+        Panel("##KranglerCapture", pair ? width - dtrWidth - gap : width, () => DrawCaptureSummary(config));
     }
 
-    private void DrawMasterToggle(Configuration config)
+    private static unsafe void DrawCaptureSummary(Configuration config)
     {
-        var enabled = config.Enabled;
-        if (UiGui.Checkbox("Enable Krangler", ref enabled))
-            SetMasterEnabled(enabled);
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Master toggle - enables or disables all krangling.");
+        var english = UiText.Current.Culture.TwoLetterISOLanguageName == "en";
+        if (english)
+        {
+            using (UiText.Font(UiFontRole.BodyStrong))
+                UiGui.Text("Soul Thief last capture");
+            DrawCaptureCount("Players", config.SoulThiefLastCapturedPlayers, first: true);
+            DrawCaptureCount("NPCs", config.SoulThiefLastCapturedNpcs);
+            DrawCaptureCount("Chocobos", config.SoulThiefLastCapturedChocobos);
+        }
+        else
+        {
+            UiGui.TextWrapped(UiText.F("Soul Thief last capture: {0} players, {1} NPCs, {2} chocobos",
+                config.SoulThiefLastCapturedPlayers, config.SoulThiefLastCapturedNpcs, config.SoulThiefLastCapturedChocobos));
+        }
+        ImGui.Separator();
+        using (UiText.Font(UiFontRole.BodyStrong))
+            UiGui.Text(english ? "Server info bar preview" : "DTR Bar");
+        if (!config.DtrBarEnabled)
+        {
+            UiGui.TextDisabled("Disabled");
+            return;
+        }
 
-        ImGui.Spacing();
+        var font = ImGui.GetFont();
+        var preview = string.Concat(Plugin.GetDtrEntryText(config).Select(character =>
+            ImGui.FindGlyphNoFallback(font, character).Handle != null ? character.ToString() : $"U+{(int)character:X4} "));
+        MaterialText.TextWrapped(preview);
+        var mode = config.DtrBarMode switch { 1 => "Icon + Text", 2 => "Icon Only", _ => "Text Only" };
+        UiGui.TextDisabled(UiText.T(mode) + "  ·  " + UiText.T(config.Enabled ? "Enabled" : "Disabled"));
+    }
+
+    private static void DrawCaptureCount(string label, int count, bool first = false)
+    {
+        var digits = count.ToString("N0", UiText.Current.Culture);
+        if (!first)
+            SameLineIfFits(Math.Max(86, Math.Max(MaterialText.Measure(label).X, MaterialText.Measure(digits).X) / MaterialTheme.Metrics.Scale));
+        ImGui.BeginGroup();
+        UiGui.TextDisabled(label);
+        using (UiText.Font(UiFontRole.BodyStrong))
+            MaterialText.Text(digits);
+        ImGui.EndGroup();
     }
 
     private void SetMasterEnabled(bool enabled)
@@ -370,20 +353,23 @@ public class MainWindow : Window, IDisposable
 
     private void DrawDtrSection(Configuration config)
     {
-        var scale=MaterialTheme.Metrics.Scale;var panel=ImGui.GetWindowPos()-new Vector2(ImGui.GetScrollX(),ImGui.GetScrollY());
-        ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.PanelPadding,KranglerPresentation.Compact?12:17)*scale);
-        using (UiText.Font(MaterialTheme.Current.IsLcars ? UiFontRole.BodyStrong : KranglerPresentation.Compact?UiFontRole.Heading:UiFontRole.Title))
-            if (KranglerPresentation.HasMaterial) MaterialSkin.Heading(UiText.T("DTR Bar"), 1);
-            else if (MaterialTheme.Current.IsLcars) MaterialLcars.PanelHeading(UiText.T("DTR Bar"), 1);
-            else UiGui.Text("DTR Bar");
-        if (KranglerPresentation.HasMaterial)
-            panel.Y += Math.Max(0, ImGui.GetItemRectMax().Y - panel.Y - (KranglerPresentation.Compact ? 55 : 70) * scale);
-        ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.PanelPadding,KranglerPresentation.Compact?55:70)*scale);
-        if (!KranglerPresentation.HasMaterial) ImGui.Separator();
-        ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.Compact?28:34,KranglerPresentation.Compact?70:92)*scale);
+        var scale = MaterialTheme.Metrics.Scale;
+        using var font = UiText.Font(UiFontRole.BodyStrong);
+        using var controls = MaterialControls.Push(MaterialControlContext.Toolbar);
+        ImGui.AlignTextToFramePadding();
+        UiGui.Text("DTR Bar");
+        RightAlignIfFits(ButtonWidth("Copy Icon Guide Link"));
+        ImGui.BeginDisabled(!config.DtrBarEnabled);
+        if (UiGui.Button("Copy Icon Guide Link"))
+        {
+            ImGui.SetClipboardText("https://na.finalfantasyxiv.com/lodestone/character/22423564/blog/4393835");
+            Plugin.Log.Information("Copied icon guide link to clipboard");
+        }
+        if (ImGui.IsItemHovered()) UiGui.SetTooltip("Copies the Lodestone blog link with suggested glyphs.");
+        ImGui.EndDisabled();
 
         var dtrEnabled = config.DtrBarEnabled;
-        if (UiGui.Checkbox("Show DTR Bar Entry", ref dtrEnabled,null,UiFontRole.Action))
+        if (UiGui.Checkbox("Show DTR Bar Entry", ref dtrEnabled, null, UiFontRole.BodyStrong))
         {
             config.DtrBarEnabled = dtrEnabled;
             config.Save();
@@ -392,30 +378,21 @@ public class MainWindow : Window, IDisposable
             UiGui.SetTooltip("Show Krangler status in the server info bar. Click the DTR entry to toggle enable or disable.");
 
         ImGui.BeginDisabled(!config.DtrBarEnabled);
-
-        ImGui.SetCursorScreenPos(panel+new Vector2(KranglerPresentation.Compact?28:34,KranglerPresentation.Compact?112:144)*scale);
-        var dtrMode = config.DtrBarMode;
-        using (UiText.Font(UiFontRole.Action))
-        {
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new Vector2(12*scale,Math.Max(0,((KranglerPresentation.Compact?48:54)*scale-ImGui.GetTextLineHeight())*.5f)));
-        var modeWidth=Math.Max((KranglerPresentation.Compact?242:280)*scale,
-            new[]{"Text Only","Icon + Text","Icon Only"}.Max(option=>MaterialText.Measure(UiText.T(option)).X)+ImGui.GetFrameHeight()+2*ImGui.GetStyle().FramePadding.X);
-        var right=ImGui.GetCursorScreenPos().X+ImGui.GetContentRegionAvail().X;
-        var labelStart=ImGui.GetCursorScreenPos().X;
-        ImGui.AlignTextToFramePadding();UiGui.Text("DTR Mode");
-        var fieldStart=Math.Max(labelStart+(KranglerPresentation.Compact?124:134)*scale,ImGui.GetItemRectMax().X+32*scale);
-        if (fieldStart+modeWidth<=right) { ImGui.SameLine();ImGui.SetCursorScreenPos(new Vector2(fieldStart,ImGui.GetCursorScreenPos().Y)); }
+        var modeWidth = new[] { "Text Only", "Icon + Text", "Icon Only" }.Max(ButtonWidth) + ImGui.GetFrameHeight();
+        SameLineIfFits((ButtonWidth("DTR Mode") + modeWidth) / scale);
+        ImGui.BeginGroup();
+        ImGui.AlignTextToFramePadding();
+        UiGui.Text("DTR Mode");
+        SameLineIfFits(modeWidth / scale);
         ImGui.SetNextItemWidth(modeWidth);
+        var dtrMode = config.DtrBarMode;
         if (UiGui.ComboWithoutLabel("DTR Mode", ref dtrMode, "Text Only\0Icon + Text\0Icon Only\0"))
         {
             config.DtrBarMode = dtrMode;
             config.Save();
         }
-        ImGui.PopStyleVar();
-        }
+        ImGui.EndGroup();
 
-        ImGui.SetCursorScreenPos(new Vector2(panel.X+(KranglerPresentation.Compact?28:34)*scale,
-            Math.Max(panel.Y+(KranglerPresentation.Compact?174:224)*scale,ImGui.GetCursorScreenPos().Y+8*scale)));
         var enabledIcon = config.DtrIconEnabled;
         if (DrawIconInputs("Enabled", ref enabledIcon, "\uE03C"))
         {
@@ -423,42 +400,15 @@ public class MainWindow : Window, IDisposable
             config.Save();
         }
 
-        if (SameLineIfFits(IconInputWidth("Disabled")+24))
-        {
-            var min=ImGui.GetCursorScreenPos();
-            ImGui.GetWindowDrawList().AddLine(min,min+new Vector2(0,(KranglerPresentation.Compact?56:80)*scale),MaterialCanvas.Color(MaterialTheme.Current.Colors.Outline),scale);
-            ImGui.Dummy(new Vector2(8*scale,(KranglerPresentation.Compact?56:80)*scale));ImGui.SameLine();
-        }
-        else { ImGui.Spacing();ImGui.Separator();ImGui.Spacing(); }
+        SameLineIfFits(IconInputWidth("Disabled"));
         var disabledIcon = config.DtrIconDisabled;
         if (DrawIconInputs("Disabled", ref disabledIcon, "\uE03D"))
         {
             config.DtrIconDisabled = disabledIcon;
             config.Save();
         }
-
-        using (UiText.Font(UiFontRole.Action))
-        {
-        var guideWidth=MaterialText.Measure(UiText.T("Copy Icon Guide Link")).X+40*scale;
-        SameLineIfFits(guideWidth/scale);
-        var guideMin=ImGui.GetCursorScreenPos();
-        var guideMetrics=MaterialControlMetrics.Measure(MaterialTheme.Metrics, ImGui.GetTextLineHeight(), MaterialControlContext.Toolbar);
-        var guideHeight=Math.Max(guideMetrics.Height,32*scale+(KranglerPresentation.Compact?4:8)*scale);
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new Vector2(ImGui.GetStyle().FramePadding.X,(guideHeight-ImGui.GetTextLineHeight())*.5f));
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize,0);
-        ImGui.PushStyleColor(ImGuiCol.Button,Vector4.Zero);ImGui.PushStyleColor(ImGuiCol.ButtonHovered,Vector4.Zero);ImGui.PushStyleColor(ImGuiCol.ButtonActive,Vector4.Zero);
-        if (UiGui.Button("Copy Icon Guide Link",new Vector2(guideWidth,guideHeight),display:""))
-        {
-            ImGui.SetClipboardText("https://na.finalfantasyxiv.com/lodestone/character/22423564/blog/4393835");
-            Plugin.Log.Information("Copied icon guide link to clipboard");
-        }
-        ImGui.PopStyleColor(3);ImGui.PopStyleVar(2);
-        MaterialIcons.Draw(MaterialIcon.Link,guideMin+new Vector2(0,(guideHeight-32*scale)*.5f),32*scale,MaterialTheme.Current.Colors.InversePrimary,ImGui.GetStyle().Alpha);
-        MaterialText.AddText(ImGui.GetWindowDrawList(),guideMin+new Vector2(40*scale,(guideHeight-MaterialText.Measure(UiText.T("Copy Icon Guide Link")).Y)*.5f),ImGui.GetColorU32(MaterialTheme.Current.Colors.InversePrimary),UiText.T("Copy Icon Guide Link"));
-        if (ImGui.IsItemHovered()) UiGui.SetTooltip("Copies the Lodestone blog link with suggested glyphs.");
-        }
-
         ImGui.EndDisabled();
+        UiGui.TextDisabled("Show Krangler status in the server info bar. Click the DTR entry to toggle enable or disable.");
     }
 
     private void DrawNamesTab(Configuration config)
@@ -1021,16 +971,6 @@ public class MainWindow : Window, IDisposable
         }
     }
 
-    private static void DrawStatus(Configuration config)
-    {
-        using var font=UiText.Font(UiFontRole.Heading);
-        var color=config.Enabled?KranglerPresentation.Ready:MaterialTheme.Current.Colors.OnSurfaceVariant;
-        var min=ImGui.GetCursorScreenPos();
-        ImGui.GetWindowDrawList().AddCircleFilled(min+new Vector2(KranglerPresentation.Compact?22:27,KranglerPresentation.Compact?21:27)*MaterialTheme.Metrics.Scale,(KranglerPresentation.Compact?16:18)*MaterialTheme.Metrics.Scale,MaterialCanvas.Color(color));
-        ImGui.Dummy(new Vector2((KranglerPresentation.Compact?50:55)*MaterialTheme.Metrics.Scale,ImGui.GetTextLineHeight()));ImGui.SameLine();
-        UiGui.TextColored(color,config.Enabled?"KRANGLING ACTIVE":"Disabled");
-    }
-
     public void QueueResetToOrigin()
     {
         queuedPosition = new Vector2(1f, 1f);
@@ -1084,7 +1024,7 @@ public class MainWindow : Window, IDisposable
     {
         using var font=UiText.Font(UiFontRole.Action);
         var labelWidth=MaterialText.Measure(UiText.F("{0} Icon",UiText.T(label))).X;
-        return (labelWidth+ImGui.GetStyle().ItemSpacing.X*2+(KranglerPresentation.Compact?64:80)*MaterialTheme.Metrics.Scale+
+        return (labelWidth+ImGui.GetStyle().ItemSpacing.X*2+(KranglerPresentation.Compact?42:48)*MaterialTheme.Metrics.Scale+
             Math.Max(100*MaterialTheme.Metrics.Scale,UiGui.TextMinimum(64)))/MaterialTheme.Metrics.Scale;
     }
 
@@ -1095,7 +1035,7 @@ public class MainWindow : Window, IDisposable
         var width=IconInputWidth(label)*scale;
         MaterialLayout.FitNextItemWidth(width,width);
         ImGui.BeginGroup();
-        var origin=ImGui.GetCursorScreenPos();var height=(KranglerPresentation.Compact?56:80)*scale;
+        var origin=ImGui.GetCursorScreenPos();var height=Math.Max(ImGui.GetFrameHeight(),(KranglerPresentation.Compact?34:40)*scale);
         using (UiText.Font(UiFontRole.Action))
         {
             var caption=UiText.F("{0} Icon",UiText.T(label));
@@ -1107,7 +1047,7 @@ public class MainWindow : Window, IDisposable
         ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X,origin.Y));
         var updated = false;
         var glyph = value;
-        var glyphWidth=(KranglerPresentation.Compact?64:80)*scale;
+        var glyphWidth=(KranglerPresentation.Compact?42:48)*scale;
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new Vector2(ImGui.GetStyle().FramePadding.X,Math.Max(0,(height-ImGui.GetTextLineHeight())*.5f)));
         ImGui.SetNextItemWidth(glyphWidth);
         if (UiGui.InputText($"{label} Icon", ref glyph, 8,ImGuiInputTextFlags.None,false,glyphWidth))
@@ -1120,7 +1060,7 @@ public class MainWindow : Window, IDisposable
 
         var code = FormatIconCode(value);
         ImGui.SameLine();
-        var codeHeight=(KranglerPresentation.Compact?54:64)*scale;
+        var codeHeight=Math.Max(ImGui.GetFrameHeight(),(KranglerPresentation.Compact?30:36)*scale);
         ImGui.SetCursorScreenPos(new Vector2(ImGui.GetCursorScreenPos().X,origin.Y+(height-codeHeight)*.5f));
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,new Vector2(ImGui.GetStyle().FramePadding.X,Math.Max(0,(codeHeight-ImGui.GetTextLineHeight())*.5f)));
         ImGui.SetNextItemWidth(Math.Max(100*scale,UiGui.TextMinimum(64)));

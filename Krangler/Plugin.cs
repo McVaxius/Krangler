@@ -3613,28 +3613,25 @@ public sealed class Plugin : IDalamudPlugin
         dtrEntry.Shown = Configuration.DtrBarEnabled;
         if (!Configuration.DtrBarEnabled) return;
 
-        var iconEnabled = string.IsNullOrEmpty(Configuration.DtrIconEnabled) ? "\uE044" : Configuration.DtrIconEnabled;
-        var iconDisabled = string.IsNullOrEmpty(Configuration.DtrIconDisabled) ? "\uE04C" : Configuration.DtrIconDisabled;
-        var glyph = Configuration.Enabled ? iconEnabled : iconDisabled;
-
-        switch (Configuration.DtrBarMode)
-        {
-            case 1: // icon+text
-                dtrEntry.Text = new SeString(new TextPayload($"{glyph} KR"));
-                break;
-            case 2: // icon-only
-                dtrEntry.Text = new SeString(new TextPayload(glyph));
-                break;
-            default: // text-only
-                var statusText = Configuration.Enabled ? "KR: On" : "KR: Off";
-                dtrEntry.Text = new SeString(new TextPayload(statusText));
-                break;
-        }
+        dtrEntry.Text = new SeString(new TextPayload(GetDtrEntryText(Configuration)));
 
         dtrEntry.Tooltip = new SeString(new TextPayload(
             Configuration.Enabled
                 ? "Krangler active — Click to disable"
                 : "Krangler disabled — Click to enable"));
+    }
+
+    internal static string GetDtrEntryText(Configuration configuration)
+    {
+        var glyph = configuration.Enabled ? configuration.DtrIconEnabled : configuration.DtrIconDisabled;
+        if (string.IsNullOrEmpty(glyph))
+            glyph = configuration.Enabled ? "\uE044" : "\uE04C";
+        return configuration.DtrBarMode switch
+        {
+            1 => $"{glyph} KR",
+            2 => glyph,
+            _ => configuration.Enabled ? "KR: On" : "KR: Off",
+        };
     }
 
     public void ToggleMainUi() => MainWindow.Toggle();

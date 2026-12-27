@@ -1,3 +1,8 @@
+## 2026-12-26 - Compact Overview and setup (2.0.0.23)
+
+- **Updated Overview.** Server info bar controls and their preview sit beside capture status on wide windows, and stack when space is limited.
+- **Updated Setup Wizard.** Choices share space when available. Navigation stays visible as the choices scroll in a short window.
+
 ## 2026-12-04 - DTR commands (2.0.0.21)
 
 - **Added DTR commands.** Use `/krangler dtron` or `/krangler dtroff` to show or hide this plugin's server info bar entry.
